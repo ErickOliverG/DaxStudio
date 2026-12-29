@@ -1369,6 +1369,12 @@ namespace DaxStudio.UI.ViewModels
         // needed. Reset at the start of every run.
         private bool _cacheClearedSinceLastQuery;
 
+        // True when the ribbon "Clear Cache" command ran and no query has been executed since.
+        private bool _cacheClearedFromRibbon;
+
+        // True when the cache was cleared right before the batch that is about to run.
+        private bool _isColdCacheBatch;
+
         // The result sets and Server Timings metrics captured by "--> BASELINE" batches in the current
         // run, so a later batch's "ASSERT ... BASELINE" can compare against them. Cleared at the start
         // of every run so a baseline never leaks from one execution into the next.
@@ -2601,6 +2607,12 @@ namespace DaxStudio.UI.ViewModels
                             return;
                         }
 
+                        // A clear from the ribbon also leaves the cache cold for this query
+                        _cacheClearedSinceLastQuery |= _cacheClearedFromRibbon;
+                        _cacheClearedFromRibbon = false;
+                        var serverTimingsWatcher = TraceWatchers.OfType<ServerTimesViewModel>().FirstOrDefault();
+                        if (serverTimingsWatcher != null) serverTimingsWatcher.IsColdCacheRun = _cacheClearedSinceLastQuery;
+
                         Log.Debug(Constants.LogMessageTemplate, nameof(DocumentViewModel), nameof(RunQueryInternalAsync), "Sending QueryStarted Event");
 
                         // If the script has performance assertions (or a SAVEAS that writes a .daxx
@@ -3174,8 +3186,10 @@ namespace DaxStudio.UI.ViewModels
             if (batches[batchIndex].Commands.OfType<CommentScript.ClearCacheCommand>().Any()
                 && !_cacheClearedSinceLastQuery)
             {
-                await ExecuteClearCacheCommandAsync();
+                _cacheClearedSinceLastQuery = await ExecuteClearCacheCommandAsync();
             }
+
+            _isColdCacheBatch = _cacheClearedSinceLastQuery;
 
             // This batch's query runs next and will warm the cache again.
             _cacheClearedSinceLastQuery = false;
@@ -3220,6 +3234,7 @@ namespace DaxStudio.UI.ViewModels
             {
                 _perBatchServerTimingsTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 Execute.OnUIThread(() => serverTimings.OnReset());
+                serverTimings.IsColdCacheRun = _isColdCacheBatch;
             }
             else
             {
@@ -5222,6 +5237,7 @@ namespace DaxStudio.UI.ViewModels
                 // ClearCacheAsync also runs the session refresh query which re-evaluates
                 // the calculation script so that the global scopes are re-populated
                 await Connection.ClearCacheAsync();
+                _cacheClearedFromRibbon = true;
 
                 sw.Stop();
                 var duration = sw.ElapsedMilliseconds;

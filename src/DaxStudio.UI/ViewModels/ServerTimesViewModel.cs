@@ -142,6 +142,28 @@ namespace DaxStudio.UI.ViewModels
 
         #endregion
 
+        #region Comparison of two executions
+
+        public ServerTimingsComparison Comparison { get; } = new ServerTimingsComparison();
+
+        /// <summary>
+        /// Set by the document before each query, because the trace events do not say if the cache was cleared.
+        /// </summary>
+        public bool IsColdCacheRun { get; set; }
+
+        protected override void OnResultsProcessed()
+        {
+            // copy the totals on this thread, before the next query can reset them
+            var run = Comparison.CreateRun(QueryStartDateTime, IsColdCacheRun, this);
+            Execute.BeginOnUIThread(() => Comparison.AddRun(run));
+        }
+
+        public void SetBaseline() => Comparison.SetBaseline();
+
+        public void SwapRuns() => Comparison.Swap();
+
+        #endregion
+
         protected override void OnClearAllStorageEvents()
         {
             StorageEventHeatmap = null;

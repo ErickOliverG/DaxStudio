@@ -529,6 +529,7 @@ namespace DaxStudio.Core.Trace
                 if (ShowQueryGroupColumn) _ = RunQueryGroupingAsync();
 
                 Refresh();
+                OnResultsProcessed();
             }
         }
 
@@ -1122,6 +1123,12 @@ namespace DaxStudio.Core.Trace
         /// when ClearAll runs. The default implementation does nothing in Core.
         /// </summary>
         protected virtual void OnClearAllStorageEvents() { }
+
+        /// <summary>
+        /// Hook that runs after the timings of a user query have been calculated.
+        /// The default implementation does nothing in Core.
+        /// </summary>
+        protected virtual void OnResultsProcessed() { }
 
         public void Copy()
         {

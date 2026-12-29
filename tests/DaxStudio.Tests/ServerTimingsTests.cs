@@ -52,6 +52,30 @@ namespace DaxStudio.Tests
         }
 
         [TestMethod]
+        public void TestRunsAreKeptForComparisonAfterReset()
+        {
+            var vm = new ServerTimesViewModel(mockEventAggregator, new ServerTimingDetailsViewModel(), mockOptions, mockWindowManager);
+
+            vm.IsColdCacheRun = true;
+            vm.AddTestEvent(TraceEventClass.VertiPaqSEQueryEnd, TraceEventSubclass.VertiPaqScan, new DateTime(2022, 7, 10, 1, 1, 1, 5), 20);
+            vm.AddTestEvent(TraceEventClass.QueryEnd, TraceEventSubclass.DAXQuery, new DateTime(2022, 7, 10, 1, 1, 1, 0), 75);
+            vm.ProcessAllEvents();
+            vm.SetBaseline();
+
+            vm.OnReset();
+            vm.IsColdCacheRun = false;
+            vm.AddTestEvent(TraceEventClass.VertiPaqSEQueryEnd, TraceEventSubclass.VertiPaqScan, new DateTime(2022, 7, 10, 1, 1, 2, 5), 20);
+            vm.AddTestEvent(TraceEventClass.QueryEnd, TraceEventSubclass.DAXQuery, new DateTime(2022, 7, 10, 1, 1, 2, 0), 50);
+            vm.ProcessAllEvents();
+
+            Assert.HasCount(2, vm.Comparison.Runs);
+            Assert.AreEqual(75, vm.Comparison.Baseline.TotalDuration);
+            Assert.AreEqual(50, vm.Comparison.Current.TotalDuration);
+            Assert.AreEqual(20, vm.Comparison.Current.StorageEngineDuration);
+            Assert.IsTrue(vm.Comparison.HasCacheMismatch);
+        }
+
+        [TestMethod]
         public void TestInternalRefreshQueryIsSkipped()
         {
             var details = new ServerTimingDetailsViewModel();
